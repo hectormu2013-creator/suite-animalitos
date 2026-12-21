@@ -35,6 +35,8 @@ public class WakeHelper {
     public static extern uint SetThreadExecutionState(uint esFlags);
     [DllImport("user32.dll")]
     public static extern void mouse_event(uint dwFlags, int dx, int dy, uint dwData, UIntPtr dwExtraInfo);
+    [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
     public const uint ES_CONTINUOUS = 0x80000000;
     public const uint ES_SYSTEM_REQUIRED = 0x00000001;
     public const uint ES_DISPLAY_REQUIRED = 0x00000002;
@@ -43,6 +45,7 @@ public class WakeHelper {
 "@ -ErrorAction SilentlyContinue
 
     [WakeHelper]::SetThreadExecutionState([WakeHelper]::ES_SYSTEM_REQUIRED -bor [WakeHelper]::ES_DISPLAY_REQUIRED) | Out-Null
+    [WakeHelper]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr](-1)) | Out-Null
     [WakeHelper]::mouse_event([WakeHelper]::MOUSEEVENTF_MOVE, 1, 0, 0, [UIntPtr]::Zero)
     Start-Sleep -Milliseconds 100
     [WakeHelper]::mouse_event([WakeHelper]::MOUSEEVENTF_MOVE, -1, 0, 0, [UIntPtr]::Zero)

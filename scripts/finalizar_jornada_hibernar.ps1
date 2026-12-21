@@ -7,7 +7,8 @@
 
 param(
     [switch]$Force,
-    [switch]$DryRun
+    [switch]$DryRun,
+    [switch]$UsarHibernacion
 )
 
 $ErrorActionPreference = "Continue"
@@ -74,23 +75,38 @@ try {
 } catch {}
 
 if ($DryRun) {
-    Write-AutoLog "[DRY-RUN] Simulacion completada. No se ejecuto shutdown /h."
+    Write-AutoLog "[DRY-RUN] Simulacion completada."
     exit 0
 }
 
-Write-AutoLog "Esperando 5 segundos para vaciar buffers a disco antes de hibernar..."
-Start-Sleep -Seconds 5
-
-# 4. Hibernar el equipo (despertara automaticamente a las 06:50 AM via Task Scheduler WakeToRun)
-Write-AutoLog "Enviando equipo a HIBERNACION (shutdown /h). Hasta manana a las 06:50 AM!"
-$proc = Start-Process -FilePath "shutdown.exe" -ArgumentList "/h" -Wait -PassThru -WindowStyle Hidden
-if ($proc.ExitCode -ne 0) {
-    Write-AutoLog "AVISO: shutdown /h retorno codigo $($proc.ExitCode) (posible falta de espacio para hiberfil.sys). Usando SUSPENSION (Sleep) como respaldo..."
-    try {
-        Add-Type -AssemblyName System.Windows.Forms
-        [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $false, $false) | Out-Null
-    } catch {
-        Write-AutoLog "ERROR en respaldo de suspension: $_"
+if ($UsarHibernacion) {
+    Write-AutoLog "Esperando 5 segundos para vaciar buffers a disco antes de hibernar..."
+    Start-Sleep -Seconds 5
+    Write-AutoLog "Enviando equipo a HIBERNACION (shutdown /h). Hasta manana a las 06:50 AM!"
+    $proc = Start-Process -FilePath "shutdown.exe" -ArgumentList "/h" -Wait -PassThru -WindowStyle Hidden
+    if ($proc.ExitCode -ne 0) {
+        Write-AutoLog "AVISO: shutdown /h fallo (codigo $($proc.ExitCode)). Pasando a modo Pantalla Apagada."
+    } else {
+        exit 0
     }
+}
+
+# MODO NOCTURNO 24/7 SEGURO (100% garantizado en laptops Celeron cuya BIOS no soporta WakeToRun):
+# Premier Pluss y la Suite ya quedaron cerrados -> apagar pantalla y descansar hasta las 06:50 AM
+Write-AutoLog "Modo Nocturno 24/7 Seguro: Premier y Suite cerrados. Apagando pantalla hasta las 06:50 AM..."
+try {
+    Add-Type @"
+using System;
+using System.Runtime.InteropServices;
+public class NightMonitor {
+    [DllImport("user32.dll")]
+    public static extern IntPtr SendMessage(IntPtr hWnd, uint Msg, IntPtr wParam, IntPtr lParam);
+}
+"@ -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    [NightMonitor]::SendMessage([IntPtr]0xFFFF, 0x0112, [IntPtr]0xF170, [IntPtr]2) | Out-Null
+    Write-AutoLog "Pantalla apagada correctamente. El equipo despertara programas automaticamente a las 06:50 AM."
+} catch {
+    Write-AutoLog "Aviso apagando pantalla: $_"
 }
 exit 0
