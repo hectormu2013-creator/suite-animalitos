@@ -24,8 +24,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -Command "$u='https://github.com/h
 
 :FIN
 echo.
-echo Ajustando identidad automatica del equipo local y tarea programada...
-powershell -NoProfile -ExecutionPolicy Bypass -Command "$c='config.json'; $isHector = $PWD.Path.ToLower().Contains('users\hector\.gemini'); if (Test-Path $c) { $j=Get-Content $c -Raw | ConvertFrom-Json; if ($j.general) { $j.general.maquinaLocalId = if ($isHector) { 'maquina_1' } else { 'maquina_2' }; $j | ConvertTo-Json -Depth 10 | Set-Content $c -Encoding UTF8 } }; if ($isHector) { & '.\update_task_time.ps1' -Hora '07:00' -Activo 'false' | Out-Null } else { & '.\update_task_time.ps1' -Hora '07:00' -Activo 'true' | Out-Null }"
+echo Ajustando identidad automatica del equipo local y accesos directos...
+powershell -NoProfile -ExecutionPolicy Bypass -Command "$c='config.json'; $isHector = $PWD.Path.ToLower().Contains('users\hector\.gemini'); if (Test-Path $c) { $j=Get-Content $c -Raw | ConvertFrom-Json; if ($j.general) { $j.general.maquinaLocalId = if ($isHector) { 'maquina_1' } else { 'maquina_2' }; $j | ConvertTo-Json -Depth 10 | Set-Content $c -Encoding UTF8 } }; if ($isHector) { & '.\update_task_time.ps1' -Hora '07:00' -Activo 'false' | Out-Null } else { $autoTask = Get-ScheduledTask -TaskName 'Suite_Animalitos_Despertar_0650' -ErrorAction SilentlyContinue; if (-not $autoTask) { & '.\update_task_time.ps1' -Hora '07:00' -Activo 'true' | Out-Null }; try { $desktop = [Environment]::GetFolderPath('Desktop'); $ws = New-Object -ComObject WScript.Shell; foreach ($f in @('CONFIGURAR_AUTONOMIA_TOTAL','PROBAR_DESPERTAR_2MIN')) { $bat = Join-Path $PWD.Path ($f + '.bat'); if (Test-Path $bat) { $sc = $ws.CreateShortcut((Join-Path $desktop ($f + '.lnk'))); $sc.TargetPath = $bat; $sc.WorkingDirectory = $PWD.Path; $sc.Save() } } } catch {} }"
 echo Limpiando procesos residuales y cerrando ventanas de tunel previas...
 taskkill /F /IM cloudflared.exe >nul 2>&1
 echo ======================================================================

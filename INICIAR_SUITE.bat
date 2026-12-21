@@ -39,7 +39,9 @@ powercfg /change hibernate-timeout-ac 0 >nul 2>&1
 powercfg /change monitor-timeout-ac 0 >nul 2>&1
 
 echo Iniciando servidor local en puerto 4500...
-start "" "http://localhost:4500"
+if /I not "%~1"=="NOBROWSER" (
+    start "" "http://localhost:4500"
+)
 node server.js
 if %errorLevel% equ 0 exit
 pause
