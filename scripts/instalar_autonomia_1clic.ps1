@@ -1,14 +1,23 @@
 # ==============================================================================
-# INSTALADOR 1-CLIC DE AUTONOMIA TOTAL (ACTUALIZA DESDE GITHUB + PROGRAMA CICLO)
+# INSTALADOR LIGERO 1-CLIC DE AUTONOMIA TOTAL (LIMPIA DISCO + DESCARGA SOLO 25KB)
 # ==============================================================================
 $ErrorActionPreference = "Stop"
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 
 Write-Host "======================================================================" -ForegroundColor Cyan
-Write-Host "   INSTALACION AUTOMATICA DE AUTONOMIA TOTAL (06:50 AM / 08:00 PM)" -ForegroundColor Yellow
+Write-Host "   INSTALACION LIGERA DE AUTONOMIA TOTAL (06:50 AM / 08:00 PM)" -ForegroundColor Yellow
 Write-Host "======================================================================" -ForegroundColor Cyan
 
-# 1. Localizar la carpeta real de la Suite (C:\SuiteAnimalitos o via acceso directo del Escritorio)
+# 1. Revisar espacio libre y limpiar temporales de forma segura
+$driveC = Get-PSDrive C
+$freeBeforeMB = [math]::Round($driveC.Free / 1MB, 1)
+Write-Host "[1/4] Espacio libre actual en C: $freeBeforeMB MB. Limpiando temporales..." -ForegroundColor Green
+
+try { Get-ChildItem "$env:TEMP" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+try { Get-ChildItem "C:\Windows\Temp" -ErrorAction SilentlyContinue | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue } catch {}
+try { Clear-RecycleBin -Force -ErrorAction SilentlyContinue } catch {}
+
+# 2. Localizar carpeta de la Suite
 $targetDir = "C:\SuiteAnimalitos"
 if (-not (Test-Path (Join-Path $targetDir "server.js"))) {
     try {
@@ -28,33 +37,43 @@ if (-not (Test-Path (Join-Path $targetDir "server.js"))) {
     } catch {}
 }
 
-if (-not (Test-Path $targetDir)) {
-    New-Item -ItemType Directory -Path $targetDir -Force | Out-Null
+# Limpiar imagenes de depuracion pesadas dentro de SuiteAnimalitos si existen
+try {
+    Get-ChildItem -Path $targetDir -Filter "crop_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -Path $targetDir -Filter "grid_step*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+    Get-ChildItem -Path $targetDir -Filter "debug_*.png" -ErrorAction SilentlyContinue | Remove-Item -Force -ErrorAction SilentlyContinue
+} catch {}
+
+$driveC = Get-PSDrive C
+$freeAfterMB = [math]::Round($driveC.Free / 1MB, 1)
+$freeAfterGB = [math]::Round($driveC.Free / 1GB, 2)
+Write-Host " -> Espacio libre en C tras limpieza: $freeAfterMB MB ($freeAfterGB GB)" -ForegroundColor Cyan
+Write-Host "[2/4] Carpeta de la Suite: $targetDir" -ForegroundColor Green
+
+# 3. Descargar SOLO los archivos de autonomia (aprox 25 KB total, sin bajar el ZIP pesado)
+Write-Host "[3/4] Descargando scripts de autonomia desde GitHub (solo ~25 KB)..." -ForegroundColor Green
+$baseUrl = "https://raw.githubusercontent.com/hectormu2013-creator/suite-animalitos/main"
+$scriptsDir = Join-Path $targetDir "scripts"
+if (-not (Test-Path $scriptsDir)) { New-Item -ItemType Directory -Path $scriptsDir -Force | Out-Null }
+
+$files = @(
+    "INICIAR_SUITE.bat",
+    "ACTUALIZAR_DESDE_GITHUB.bat",
+    "CONFIGURAR_AUTONOMIA_TOTAL.bat",
+    "PROBAR_DESPERTAR_2MIN.bat",
+    "scripts/iniciar_jornada_autonoma.ps1",
+    "scripts/finalizar_jornada_hibernar.ps1",
+    "scripts/configurar_autonomia_total.ps1",
+    "scripts/probar_despertar_2min.ps1",
+    "scripts/auto_open_premier.ps1"
+)
+
+foreach ($rel in $files) {
+    $url = "$baseUrl/$rel"
+    $dest = Join-Path $targetDir ($rel -replace "/", "\")
+    Invoke-WebRequest -UseBasicParsing -Uri $url -OutFile $dest
+    Write-Host " -> [OK] $rel" -ForegroundColor Gray
 }
-Write-Host "[1/3] Carpeta de la Suite detectada: $targetDir" -ForegroundColor Green
-
-# 2. Descargar y actualizar archivos oficiales desde GitHub (preservando config.json)
-Write-Host "[2/3] Descargando ultima version desde GitHub (TLS 1.2)..." -ForegroundColor Green
-$zipUrl = "https://github.com/hectormu2013-creator/suite-animalitos/archive/refs/heads/main.zip"
-$zipPath = "$env:TEMP\suite_autonomia.zip"
-$extractTemp = "$env:TEMP\suite_autonomia_ex"
-if (Test-Path $extractTemp) { Remove-Item $extractTemp -Recurse -Force }
-
-Invoke-WebRequest -Uri $zipUrl -OutFile $zipPath
-Expand-Archive -Path $zipPath -DestinationPath $extractTemp -Force
-
-$srcFolder = Join-Path $extractTemp "suite-animalitos-main"
-Get-ChildItem -Path $srcFolder | ForEach-Object {
-    $dest = Join-Path $targetDir $_.Name
-    if ($_.Name -eq "config.json" -and (Test-Path $dest)) {
-        # Preservar config.json local
-    } else {
-        Copy-Item -Path $_.FullName -Destination $dest -Recurse -Force
-    }
-}
-Remove-Item $zipPath -Force -ErrorAction SilentlyContinue
-Remove-Item $extractTemp -Recurse -Force -ErrorAction SilentlyContinue
-Write-Host " -> [OK] Archivos actualizados correctamente en $targetDir." -ForegroundColor Gray
 
 # Asegurar identidad maquina_2 en config.json
 $cfgPath = Join-Path $targetDir "config.json"
@@ -68,12 +87,12 @@ if (Test-Path $cfgPath) {
     } catch {}
 }
 
-# 3. Ejecutar configurador de autonomia total (06:50 AM despertar / 20:00 PM hibernar)
-Write-Host "[3/3] Aplicando configuracion de energia y tareas programadas..." -ForegroundColor Green
+# 4. Ejecutar configurador de autonomia total (06:50 AM despertar / 20:00 PM hibernar)
+Write-Host "[4/4] Programando tareas 06:50 AM / 20:00 PM y politicas de energia..." -ForegroundColor Green
 $cfgScript = Join-Path $targetDir "scripts\configurar_autonomia_total.ps1"
 & $cfgScript -HoraDespertar "06:50" -HoraHibernar "20:00"
 
-# Crear acceso directo adicional a CONFIGURAR_AUTONOMIA_TOTAL en el Escritorio
+# Crear accesos directos en el Escritorio
 try {
     $desktop = [Environment]::GetFolderPath('Desktop')
     $ws = New-Object -ComObject WScript.Shell
@@ -89,4 +108,7 @@ try {
 } catch {}
 
 Write-Host ""
-Write-Host "TODO COMPLETO! Ya puedes cerrar esta ventana y probar 'PROBAR_DESPERTAR_2MIN' en el Escritorio." -ForegroundColor Green
+if ($freeAfterGB -lt 2.5) {
+    Write-Host "[AVISO DE DISCO] Solo hay $freeAfterGB GB libres en C:. Si la hibernacion falla por espacio, el sistema usara SUSPENSION automaticamente." -ForegroundColor Yellow
+}
+Write-Host "TODO COMPLETO! Ya puedes ejecutar 'PROBAR_DESPERTAR_2MIN' en el Escritorio." -ForegroundColor Green

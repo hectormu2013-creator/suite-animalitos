@@ -37,4 +37,9 @@ Write-Host "Despertador programado para las $($wakeAt.ToString('HH:mm:ss'))." -F
 Write-Host "Hibernando en 5 segundos... NO toques el teclado ni el raton." -ForegroundColor Yellow
 Start-Sleep -Seconds 5
 
-& shutdown.exe /h
+$proc = Start-Process -FilePath "shutdown.exe" -ArgumentList "/h" -Wait -PassThru -WindowStyle Hidden
+if ($proc.ExitCode -ne 0) {
+    Write-Host "Hibernacion no disponible por espacio en disco. Probando despertar desde SUSPENSION..." -ForegroundColor Yellow
+    Add-Type -AssemblyName System.Windows.Forms
+    [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $false, $false) | Out-Null
+}

@@ -85,12 +85,12 @@ Start-Sleep -Seconds 5
 Write-AutoLog "Enviando equipo a HIBERNACION (shutdown /h). Hasta manana a las 06:50 AM!"
 $proc = Start-Process -FilePath "shutdown.exe" -ArgumentList "/h" -Wait -PassThru -WindowStyle Hidden
 if ($proc.ExitCode -ne 0) {
-    Write-AutoLog "AVISO: shutdown /h retorno codigo $($proc.ExitCode). Intentando Suspension como respaldo..."
+    Write-AutoLog "AVISO: shutdown /h retorno codigo $($proc.ExitCode) (posible falta de espacio para hiberfil.sys). Usando SUSPENSION (Sleep) como respaldo..."
     try {
         Add-Type -AssemblyName System.Windows.Forms
-        [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Hibernate, $false, $false) | Out-Null
+        [System.Windows.Forms.Application]::SetSuspendState([System.Windows.Forms.PowerState]::Suspend, $false, $false) | Out-Null
     } catch {
-        Write-AutoLog "ERROR en respaldo de hibernacion: $_"
+        Write-AutoLog "ERROR en respaldo de suspension: $_"
     }
 }
 exit 0
